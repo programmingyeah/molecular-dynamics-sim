@@ -5,11 +5,12 @@ from ursina.shaders.unlit_shader import unlit_shader
 from panda3d.core import Point2, Point3
 import numpy as np
 from atom import *
+from input import PlacementInput
 
 app = Ursina()
 rng = np.random.default_rng()
 
-SCALE = 1e-10  # One angstrom in metres
+SCALE = 1e-10  #one angstrom
 CONTAINER_SIZE = 10 * SCALE
 SIGMA = 3e-10
 LJ_CUTOFF = 2.5 * SIGMA
@@ -21,7 +22,7 @@ K = 1
 
 paused = False
 
-# Generate the initial atoms with enough clearance from each other and the walls.
+#generate N_ATOMS number of atoms at random positions within CONTAINER_SIZE
 limit = CONTAINER_SIZE - max(ELEMENT_RADIUS_M.values())
 atoms = []
 
@@ -34,6 +35,7 @@ while len(atoms) < N_ATOMS:
     ):
         atoms.append(Atom(position))
 
+#ursina setup
 Entity.default_shader = lit_with_shadows_shader
 
 sun = DirectionalLight(shadows=True)
@@ -62,11 +64,10 @@ temperature_text = Text(
     scale=1.2,
 )
 
-orbit = EditorCamera(rotate_key="c")
 half_box = CONTAINER_SIZE / SCALE
 preview_radius = ELEMENT_RADIUS_M[Element.HYDROGEN] / SCALE
 placement_limit = half_box - preview_radius
-placement = drag_y = None
+placement = None
 
 ghost = Entity(
     model="sphere", scale=2 * preview_radius, wireframe=True,
@@ -88,21 +89,10 @@ grid = Entity(model=Grid(18, 18), scale=2 * half_box * np.sqrt(3), alpha=0.25,
               shader=unlit_shader, enabled=False)
 
 
-def end_placement():
-    global placement, drag_y
-    placement = drag_y = None
-    ghost.enabled = guides.enabled = grid.enabled = cancel_prompt.enabled = False
-    orbit.ignore = False
-
-
-cancel_prompt = Entity(parent=camera.ui, enabled=False)
-Entity(parent=cancel_prompt, model="quad", scale=(0.4, 0.14), z=0.02,
-       color=color.dark_gray, shader=unlit_shader)
-Text("Discard provisional atom?", parent=cancel_prompt, y=0.035, origin=(0, 0))
-Button(parent=cancel_prompt, text="Discard", position=(-0.095, -0.03), scale=(0.17, 0.04),
-       on_click=end_placement)
-Button(parent=cancel_prompt, text="Keep editing", position=(0.095, -0.03), scale=(0.17, 0.04),
-       on_click=cancel_prompt.disable)
+def clear_placement():
+    global placement
+    placement = None
+    ghost.enabled = guides.enabled = grid.enabled = False
 
 
 def sync_placement():
@@ -115,7 +105,7 @@ def sync_placement():
 
 
 def start_placement():
-    global placement, drag_y, plane_right, plane_up, plane_forward
+    global placement, plane_right, plane_up, plane_forward
     near, far = Point3(), Point3()
     cursor = Point2(2 * mouse.x / window.aspect_ratio, 2 * mouse.y)
     if not app.cam.node().get_lens().extrude(cursor, near, far):
@@ -136,10 +126,9 @@ def start_placement():
     placement = point
     plane_right, plane_up = np.array([tuple(camera.right), tuple(camera.up)])
     plane_forward = forward
-    drag_y = mouse.y
     grid.set_quat(scene, camera.get_quat(scene))
     sync_placement()
-    ghost.enabled = guides.enabled = grid.enabled = orbit.ignore = True
+    ghost.enabled = guides.enabled = grid.enabled = True
 
 
 def move_placement(step):
@@ -156,25 +145,12 @@ def move_placement(step):
     return fraction
 
 
-def drag_placement():
-    global drag_y
-    if drag_y is not None and not mouse.is_outside:
-        delta_y = mouse.y - drag_y
-        drag_y = mouse.y
-        if delta_y:
-            move_placement(plane_forward * (2 * half_box * delta_y))
+def move_depth(delta_y):
+    move_placement(plane_forward * (2 * half_box * delta_y))
 
 
-def update_placement():
-    if placement is None or cancel_prompt.enabled:
-        return
-    drag_placement()
-    horizontal = held_keys["d"] - held_keys["a"]
-    vertical = held_keys["w"] - held_keys["s"]
-    if not (horizontal or vertical):
-        return
-
-    distance = 6 * time.dt
+def move_in_plane(horizontal, vertical, dt):
+    distance = 6 * dt
     across = plane_right * horizontal
     up = plane_up * vertical
     fraction = move_placement((across + up) * (distance / np.hypot(horizontal, vertical)))
@@ -186,11 +162,12 @@ def update_placement():
             move_placement(up * remaining)
 
 
+#functions
 def calculate_forces(positions):
     forces = np.zeros((len(atoms), 3))
     for i in range(len(atoms)):
         for j in range(i + 1, len(atoms)):
-            # Lennard–Jones potential U(r) = 4 eps * ((sigma/r)^12 - (sigma/r)^6)
+            #lennard jones potential U(r)=4eps * ((sigma/r)^12-(sigma/r)^6)
             r_vec = positions[i] - positions[j]
             r = np.linalg.norm(r_vec)
             if r == 0 or r >= LJ_CUTOFF:
@@ -208,7 +185,7 @@ forces = calculate_forces(np.array([atom.position for atom in atoms]))
 def update():
     global forces
 
-    update_placement()
+    controls.update(time.dt)
     if paused:
         return
 
@@ -216,11 +193,11 @@ def update():
     positions = np.array([atom.position for atom in atoms])
     velocities = np.array([atom.velocity for atom in atoms])
 
-    # Velocity-Verlet integration.
+    #verlet integration
     old_accelerations = forces / masses[:, np.newaxis]
     positions += velocities * DT + 0.5 * old_accelerations * DT**2
 
-    # Wall collisions.
+    #wall collisions
     for i, atom in enumerate(atoms):
         limit = CONTAINER_SIZE - atom.radius
         outside = np.abs(positions[i]) > limit
@@ -238,58 +215,55 @@ def update():
         atom.velocity = velocity.copy()
         entity.position = tuple(position / SCALE)
 
+    #calculate the temperature
     kinetic_energy = sum(
         0.5 * atom.mass * np.linalg.norm(atom.velocity)**2
         for atom in atoms
     )
+    #in the future we'll be adding atoms in runtime so dont use N_ATOMS
     temperature = 2 * kinetic_energy / (3 * len(atoms) * K_b)
     temperature_text.text = f"Temperature: {temperature:.1f}K"
 
 
-def input(key):
-    global paused, forces, drag_y
+def toggle_pause():
+    global paused
+    paused = not paused
 
-    if key == "space":
-        paused = not paused
-    elif cancel_prompt.enabled:
-        return
-    elif key == "r":
-        hovered = mouse.hovered_entity
 
-        if hovered in atom_entities:
-            index = atom_entities.index(hovered)
+def remove_atom(entity):
+    global forces
+    if entity in atom_entities:
+        index = atom_entities.index(entity)
+        destroy(atom_entities.pop(index))
+        atoms.pop(index)
+        forces = calculate_forces(np.array([atom.position for atom in atoms]))
 
-            destroy(atom_entities.pop(index))
-            atoms.pop(index)
 
-            forces = calculate_forces(
-                np.array([atom.position for atom in atoms])
-            )
-    elif key == "right mouse up":
-        drag_placement()
-        drag_y = None
-    elif key in ("left mouse down", "right mouse down"):
-        hovered = mouse.hovered_entity
-        if mouse.is_outside or (hovered and hovered.has_ancestor(camera.ui)):
-            return
-        if key == "left mouse down":
-            if placement is not None:
-                drag_placement()
-                drag_y = None
-                cancel_prompt.enable()
-        elif placement is None:
-            start_placement()
-        elif drag_y is None:
-            position = placement * SCALE
-            if np.any(np.abs(placement) > placement_limit) or any(
-                np.linalg.norm(position - atom.position) < 0.9 * SIGMA for atom in atoms
-            ):
-                return
-            atom = Atom(position)
-            atom_entities.append(make_atom_entity(atom))
-            atoms.append(atom)
-            forces = calculate_forces(np.array([atom.position for atom in atoms]))
-            end_placement()
+def confirm_placement():
+    global forces
+    position = placement * SCALE
+    if np.any(np.abs(placement) > placement_limit) or any(
+        np.linalg.norm(position - atom.position) < 0.9 * SIGMA for atom in atoms
+    ):
+        return False
+    atom = Atom(position)
+    atom_entities.append(make_atom_entity(atom))
+    atoms.append(atom)
+    forces = calculate_forces(np.array([atom.position for atom in atoms]))
+    return True
+
+
+controls = PlacementInput(
+    toggle_pause=toggle_pause,
+    remove_atom=remove_atom,
+    has_preview=lambda: placement is not None,
+    start_preview=start_placement,
+    clear_preview=clear_placement,
+    confirm_preview=confirm_placement,
+    move_depth=move_depth,
+    move_in_plane=move_in_plane,
+)
+input = controls.handle_input
 
 
 if __name__ == "__main__":
