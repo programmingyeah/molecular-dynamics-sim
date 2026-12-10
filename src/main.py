@@ -20,7 +20,7 @@ container_entity = Entity(
 
 def update():
     controls.update(time.dt)
-    simulation.update()
+    simulation.update(time.dt)
 
 input = controls.handle_input
 

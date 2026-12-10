@@ -8,8 +8,7 @@ SIGMA = 3e-10
 LJ_CUTOFF = 2.5 * SIGMA
 K_B = 1.380649e-23
 EPSILON = 1e-21
-N_ATOMS = 10
-DT = 5e-15
+SCALE_T = 5e-15 #time scale, 5 femtoseconds per real life second
 
 paused = False
 atoms = []
@@ -59,7 +58,7 @@ def remove_atom(entity):
             refresh_forces()
             return
 
-def update():
+def update(dt):
     global forces
 
     if paused:
@@ -67,6 +66,9 @@ def update():
     if not atoms:
         temperature_text.text = "Temperature: 0K"
         return
+
+    #including a factor of dt to adjust against framerate
+    DT = SCALE_T * dt * 60
 
     masses = np.array([atom.mass for atom in atoms])
     positions = atom_positions()
