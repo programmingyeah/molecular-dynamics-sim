@@ -64,7 +64,7 @@ def update(dt):
     if paused:
         return
     if not atoms:
-        temperature_text.text = "Temperature: 0K"
+        temperature_text.text = "0 K"
         return
 
     #including a factor of dt to adjust against framerate
@@ -97,11 +97,21 @@ def update(dt):
         0.5 * atom.mass * np.linalg.norm(atom.velocity) ** 2 for atom in atoms
     )
     temperature = 2 * kinetic_energy / (3 * len(atoms) * K_B)
-    temperature_text.text = f"Temperature: {temperature:.1f}K"
+    show_temperature(temperature)
 
 temperature_text = Text(
-    text="Temperature: 0K",
+    text="0 K",
     position=window.top_left + Vec2(0.02, -0.02),
     origin=(-0.5, 0.5),
     scale=1.2,
 )
+
+
+def show_temperature(temperature):
+    value = f"{temperature:.2f}".rstrip("0").rstrip(".")
+    temperature_text.text = f"{value} K"
+
+
+def scale_velocities(factor):
+    for atom in atoms:
+        atom.velocity *= factor

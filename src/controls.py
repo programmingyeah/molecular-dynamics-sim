@@ -3,6 +3,7 @@ from time import monotonic
 import numpy as np
 from panda3d.core import Point2, Point3
 from ursina import (
+    Button,
     EditorCamera,
     Entity,
     Grid,
@@ -229,3 +230,32 @@ def handle_input(key):
         click_start = None
         if confirm:
             confirm_placement()
+
+
+button_x = simulation.temperature_text.x + 0.0175
+button_y = simulation.temperature_text.y - 0.05
+
+down_button = Button(
+    icon="arrow_down",
+    position=(button_x, button_y),
+    scale=(0.035, 0.03),
+    on_click=lambda: simulation.scale_velocities(0.8),
+)
+down_button.icon.scale = 0.6
+
+up_button = Button(
+    icon="arrow_down",
+    position=(button_x + 0.035, button_y),
+    scale=(0.035, 0.03),
+    on_click=lambda: simulation.scale_velocities(1.25),
+)
+up_button.icon.scale = 0.6
+up_button.icon.rotation_z = 180
+
+Button(
+    text="0 K",
+    position=(button_x + 0.07, button_y),
+    scale=(0.035, 0.03),
+    text_size=0.8,
+    on_click=lambda: simulation.scale_velocities(0),
+)
