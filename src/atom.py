@@ -36,8 +36,8 @@ class Atom:
         self.symbol = data["symbol"]
         self.atomic_number = element.value
         self.electronegativity = data["electronegativity_pauling"]
-        self._mass = ELEMENT_MASS_U[element] * U_TO_KG
-        self._radius = ELEMENT_RADIUS_M[element]
+        self.mass = ELEMENT_MASS_U[element] * U_TO_KG
+        self.radius = ELEMENT_RADIUS_M[element]
         self.velocity = np.zeros(3)
         self.entity = Entity(
             model="sphere",
@@ -59,14 +59,6 @@ class Atom:
         """Never modify elements directly, always do atom.positoin = new_position"""
         self._position = np.array(value, dtype=float)
         self.entity.position = tuple(self._position / SCALE)
-
-    @property
-    def mass(self):
-        return self._mass
-
-    @property
-    def radius(self):
-        return self._radius
 
     def destroy(self):
         destroy(self.entity)
