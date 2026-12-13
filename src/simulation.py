@@ -1,14 +1,14 @@
 import numpy as np
 from ursina import Text, Vec2, window
 
-from atom import Atom, SCALE
+from atom import Atom, SCALE, Element
 
 CONTAINER_SIZE = 10 * SCALE
-SIGMA = 3e-10
+SIGMA = 2.55e-10
 LJ_CUTOFF = 2.5 * SIGMA
 K_B = 1.380649e-23
-EPSILON = 1e-21
-SCALE_T = 5e-15 #time scale, 5 femtoseconds per real life second
+EPSILON = 1.411e-22
+SCALE_T = 20e-15 #time scale, 5 femtoseconds per real life second
 
 paused = False
 atoms = []
@@ -46,7 +46,7 @@ def toggle_pause():
     paused = not paused
 
 def add_atom(position):
-    atom = Atom(position)
+    atom = Atom(position, Element.HELIUM)
     atoms.append(atom)
     refresh_forces()
 

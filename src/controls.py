@@ -157,7 +157,7 @@ def move_in_plane(horizontal, vertical, dt):
 def confirm_placement():
     position = placement * simulation.SCALE
     if np.any(np.abs(placement) > placement_limit) or any(
-        np.linalg.norm(position - atom.position) < 0.9 * simulation.SIGMA
+        np.linalg.norm(position - atom.position) < atom.radius
         for atom in simulation.atoms
     ):
         return False
@@ -195,7 +195,6 @@ def update(dt):
     horizontal = held_keys["d"] - held_keys["a"]
     vertical = held_keys["w"] - held_keys["s"]
     if horizontal or vertical:
-        click_start = None
         move_in_plane(horizontal, vertical, dt)
 
 
@@ -204,26 +203,26 @@ def handle_input(key):
 
     if key == "space":
         simulation.toggle_pause()
-    elif key == "c":
+    if key == "c":
         orbit.ignore = not orbit.ignore
-    elif key == "e":
+    if key == "e":
         placement_mode = not placement_mode
         if not placement_mode:
             clear_placement()
         elif cursor_in_scene():
             start_placement()
-    elif key == "r":
+    if key == "r":
         simulation.remove_atom(mouse.hovered_entity)
-    elif not placement_mode:
+    if not placement_mode:
         return
-    elif key == "left mouse down" and drag_y is None and cursor_in_scene():
+    if key == "left mouse down" and drag_y is None and cursor_in_scene():
         if placement is not None:
             click_start = (mouse.x, mouse.y, monotonic())
         else:
             start_placement()
         if placement is not None:
             drag_y = mouse.y
-    elif key == "left mouse up" and drag_y is not None:
+    if key == "left mouse up" and drag_y is not None:
         drag()
         drag_y = None
         confirm = click_start is not None and cursor_in_scene()
