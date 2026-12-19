@@ -15,14 +15,18 @@ from ursina import (
     mouse,
     scene,
     window,
+    Func,
+    Text
 )
 from ursina.shaders.unlit_shader import unlit_shader
+from ursina.prefabs.dropdown_menu import DropdownMenu, DropdownMenuButton
 
 import simulation
-from atom import ELEMENT_RADIUS_M, Element
+from atom import ELEMENT_RADIUS_M, Element, ELEMENTS, SCALE
 
 
 placement_mode = False
+selected_element = Element.HYDROGEN
 placement = None
 drag_y = None
 click_start = None
@@ -161,7 +165,7 @@ def confirm_placement():
         for atom in simulation.atoms
     ):
         return False
-    simulation.add_atom(position)
+    simulation.add_atom(position,selected_element)
     return True
 
 
@@ -258,3 +262,63 @@ Button(
     text_size=0.8,
     on_click=lambda: simulation.scale_velocities(0),
 )
+
+
+
+element_buttons = {}
+columns = 4
+btn_size = 0.035
+spacing = 0.04
+
+#Element selector UI
+def select_element(elm: Element):
+    global selected_element, preview_radius, placement_limit
+
+    selected_element = elm
+    preview_radius = ELEMENT_RADIUS_M[elm] / simulation.SCALE
+    placement_limit = half_box - preview_radius
+    ghost.scale = 2 * preview_radius
+
+    if placement is not None:
+        np.clip(placement, -placement_limit, placement_limit, out=placement)
+        sync_placement()
+
+    data = ELEMENTS[elm.name]
+    element_dropdown.text = f"{elm.name.title()} ({data['symbol']})"
+    element_dropdown.color = color.hsv(2 * (data["vdw_radius_pm"] - 100), 0.85, 1)
+    element_dropdown.close()
+
+
+initial_data = ELEMENTS[selected_element.name]
+
+element_dropdown = DropdownMenu(
+    text=f"{selected_element.name.title()} ({initial_data['symbol']})",
+    text_color=color.black,
+    buttons=[
+        DropdownMenuButton(
+            text=f"{elm.name.title()} ({ELEMENTS[elm.name]['symbol']})",
+            color=color.dark_gray,
+            text_color=color.white,
+            on_click=Func(select_element, elm),
+        )
+        for elm in Element
+    ],
+    position=(button_x - 0.0175, button_y - 0.04),
+)
+
+#To avoid auto closing when moving mouse away from the menu(was causing glitches)
+element_dropdown.on_mouse_enter = lambda: None
+element_dropdown.update = lambda: None
+
+
+def toggle_dropdown():
+    if element_dropdown.buttons and element_dropdown.buttons[0].enabled:
+        element_dropdown.close()
+    else:
+        element_dropdown.open()
+
+
+element_dropdown.on_click = toggle_dropdown
+
+select_element(selected_element)
+

@@ -45,8 +45,8 @@ def toggle_pause():
     global paused
     paused = not paused
 
-def add_atom(position):
-    atom = Atom(position, Element.HELIUM)
+def add_atom(position, elm):
+    atom = Atom(position, elm)
     atoms.append(atom)
     refresh_forces()
 
