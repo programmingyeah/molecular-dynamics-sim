@@ -16,13 +16,12 @@ from ursina import (
     scene,
     window,
     Func,
-    Text
 )
 from ursina.shaders.unlit_shader import unlit_shader
 from ursina.prefabs.dropdown_menu import DropdownMenu, DropdownMenuButton
 
 import simulation
-from atom import ELEMENT_RADIUS_M, Element, ELEMENTS, SCALE
+from atom import ELEMENT_RADIUS_M, Element, ELEMENTS
 
 
 placement_mode = False
@@ -264,11 +263,6 @@ Button(
 )
 
 
-
-element_buttons = {}
-columns = 4
-btn_size = 0.035
-spacing = 0.04
 
 #Element selector UI
 def select_element(elm: Element):
