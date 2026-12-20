@@ -307,9 +307,11 @@ element_dropdown.update = lambda: None
 
 def toggle_dropdown():
     if element_dropdown.buttons and element_dropdown.buttons[0].enabled:
-        element_dropdown.close()
+        for b in element_dropdown.buttons:
+            b.enabled = False
     else:
-        element_dropdown.open()
+        for b in element_dropdown.buttons:
+            b.enabled = True
 
 
 element_dropdown.on_click = toggle_dropdown
